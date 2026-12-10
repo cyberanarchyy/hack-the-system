@@ -7,6 +7,7 @@ Search a username across **34 platforms** simultaneously including Instagram, Gi
 > **Also in this repo:**
 > - [`tcg-tournament/`](tcg-tournament/) — a mobile TCG tournament app (Swiss pairings, round timer, standings, top cut).
 > - [`clip-heist/`](clip-heist/) — a mobile app that turns GTA 6 gameplay into YouTube Shorts (auto highlights, vertical reframing, captions, effects, export).
+> - [`stream-discord/`](stream-discord/) — a Discord bot for a streamer's community (server setup, Twitch go-live alerts, Overwatch news).
 
 ---
 
