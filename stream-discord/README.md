@@ -13,13 +13,13 @@ A Discord bot for a streamer's community. One command (`/setup`) builds the whol
 | 🏰 THE GATES | 🕯️ welcome-spirits, 📜 ancient-laws (rules), 📯 royal-decrees (announcements), 🔥 the-summoning (go-live), ⚔️ overwatch-oracle (news) | Everyone (read-only; staff can post) |
 | 🌙 THE TAVERN | 🍺 tavern-hall, 🔮 stream-seance, 💎 legendary-clips, 🧪 cursed-memes, 🌫️ the-mists, 🔊 The Campfire | Everyone |
 | ⚔️ THE ARENA | 🗺️ find-your-party, 🏆 trials-of-the-realm, 🔊 Overwatch Warband (5 max), 🔊 Dragons Lair, 🔊 Wolf Den, 🔊 The Colosseum | Everyone |
-| 🦇 THE CRYPT | 🩸 vampire-council, 📖 book-of-sins (mod log), 🔊 The Coffin Room | Dragon Queen + Vampires |
-| 🔮 THE INNER SANCTUM | 🌌 the-sanctum, 📝 spell-book, 🔊 The Ritual, 🔊 The Veil | Dragon Queen + Vampires + Coven |
+| 🦇 THE CRYPT | 🩸 vampire-council, 📖 book-of-sins (mod log), 🔊 The Coffin Room | Kindouji + Vampires |
+| 🔮 THE INNER SANCTUM | 🌌 the-sanctum, 📝 spell-book, 🔊 The Ritual, 🔊 The Veil | Kindouji + Vampires + Coven |
 
 Channel names use small-caps lettering (ᴛʜɪꜱ ꜱᴛʏʟᴇ), set by `sc()` in `bot.py`.
 
 **Roles**
-- 🐉 **Dragon Queen**: the streamer
+- 🐉 **Kindouji**: the streamer (name set by `STREAMER_NAME` in `.env`)
 - 🧛 **Vampire**: mods
 - 🔮 **Coven**: trusted friends allowed into the Inner Sanctum
 - 🕯️ **Summoned**: pinged when she goes live (members toggle it with `/notify`)
@@ -63,8 +63,8 @@ python bot.py
 ```
 
 ### 4. In Discord
-1. Type `/setup` (as the server owner/admin). Whoever runs it gets 🐉 Dragon Queen if nobody has it yet.
-2. Give her 🐉 Dragon Queen, mods 🧛 Vampire and trusted friends 🔮 Coven.
+1. Type `/setup` (as the server owner/admin). Whoever runs it gets the 🐉 streamer role if nobody has it yet.
+2. Give her the 🐉 Kindouji role, mods 🧛 Vampire and trusted friends 🔮 Coven.
 3. Type `/testlive` to preview a go-live post (it doesn't ping anyone).
 4. Drag the bot's own role to the **top** of the role list (Server Settings → Roles) so it can hand out roles.
 

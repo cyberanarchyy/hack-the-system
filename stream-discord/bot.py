@@ -68,7 +68,8 @@ def sc(text: str) -> str:
     return text.lower().translate(_SMALL_CAPS)
 
 
-ROLE_STREAMER = "🐉 Dragon Queen"
+STREAMER_NAME = os.getenv("STREAMER_NAME", "Kindouji")
+ROLE_STREAMER = f"🐉 {STREAMER_NAME}"
 ROLE_MOD = "🧛 Vampire"
 ROLE_BACKSTAGE = "🔮 Coven"
 ROLE_LIVE_PINGS = "🕯️ Summoned"
@@ -127,7 +128,7 @@ LAYOUT = [
     Cat("🏰 THE GATES", "read_only", [
         Chan(CH_WELCOME, topic="✨ Welcome, wandering spirit. Your journey begins here."),
         Chan(CH_RULES, topic="📜 The ancient laws of the realm. Read before you speak."),
-        Chan(CH_ANNOUNCE, topic="📯 Decrees from the Dragon Queen: schedule and realm news."),
+        Chan(CH_ANNOUNCE, topic=f"📯 Decrees from {STREAMER_NAME}: stream schedule and realm news."),
         Chan(CH_LIVE, topic="🔥 The summoning circle lights up when she goes live. Type /notify to be Summoned."),
         Chan(CH_NEWS, topic="⚔️ Visions from the Oracle: Overwatch patches, events and news."),
     ]),
@@ -154,7 +155,7 @@ LAYOUT = [
         Chan("⚰️ " + sc("The Coffin Room"), kind="voice"),
     ]),
     Cat("🔮 THE INNER SANCTUM", "backstage", [
-        Chan(CH_BACKSTAGE, topic="🌌 The Dragon Queen, her Vampires and the Coven. The bot whispers here when she goes live."),
+        Chan(CH_BACKSTAGE, topic=f"🌌 {STREAMER_NAME}, her Vampires and the Coven. The bot whispers here when she goes live."),
         Chan("📝┃" + sc("spell-book"), topic="📝 Stream plans, ideas and rituals to come."),
         Chan("🌕 " + sc("The Ritual"), kind="voice"),
         Chan("🌑 " + sc("The Veil"), kind="voice"),
@@ -165,7 +166,7 @@ WELCOME_TEXT = (
     "# ✨ Welcome to the realm, wandering spirit ✨\n"
     "You arrive as a **👻 Spirit**. Chat in the Tavern and your power grows:\n"
     "👻 Spirit → 🧚 Fae → 🐺 Werewolf → 🧙 Sorcerer → 🔥 Phoenix → 🌌 Ancient\n\n"
-    "🔥 Want to be **Summoned** when the Dragon Queen goes live? Type `/notify`\n"
+    f"🔥 Want to be **Summoned** when {STREAMER_NAME} goes live? Type `/notify`\n"
     "📜 Read the ancient laws before you speak\n"
     "⚔️ Find a party for Overwatch and more in **THE ARENA**\n"
     "🧛 The **Vampires** keep the peace. Ask them if you need help\n"
@@ -175,7 +176,7 @@ RULES_TEXT = (
     "# 📜 The Ancient Laws\n"
     "**I.** Be kind to all creatures. No harassment, hate speech or slurs.\n"
     "**II.** No spam, self-promotion or unsummoned DMs.\n"
-    "**III.** No backseating or spoilers in the séance unless the Queen asks.\n"
+    f"**III.** No backseating or spoilers in the séance unless {STREAMER_NAME} asks.\n"
     "**IV.** Keep the realm SFW.\n"
     "**V.** Never reveal another soul's personal information.\n"
     "**VI.** The 🧛 Vampires have the final word. Break the laws and face banishment.\n"
@@ -374,7 +375,7 @@ class StreamBot(commands.Bot):
         save_state(self.state)
         backstage = self.channel(guild, CH_BACKSTAGE)
         if backstage:
-            await backstage.send(f"🌕 **The ritual has begun!** On air: *{stream.get('title', '')}*. Good luck, my Queen 🐉")
+            await backstage.send(f"🌕 **The ritual has begun!** On air: *{stream.get('title', '')}*. Good luck, {STREAMER_NAME} 🐉")
 
     async def mark_offline(self, guild: discord.Guild) -> None:
         live = self.state["live"]
@@ -554,7 +555,7 @@ async def setup(interaction: discord.Interaction):
     }
     rank_roles = [await ensure_role(guild, name, colour=discord.Colour(colour), hoist=need > 0)
                   for name, need, colour in RANKS]
-    # Order: Dragon Queen, Vampire, Coven, ranks (highest first), Summoned, all under the bot's own role.
+    # Order: streamer, Vampire, Coven, ranks (highest first), Summoned, all under the bot's own role.
     order = [roles[ROLE_STREAMER], roles[ROLE_MOD], roles[ROLE_BACKSTAGE], *reversed(rank_roles),
              roles[ROLE_LIVE_PINGS]]
     top = guild.me.top_role.position
@@ -592,7 +593,7 @@ async def setup(interaction: discord.Interaction):
     if rules:
         await post_once(rules, RULES_TEXT)
 
-    # Give whoever ran /setup the Dragon Queen role if nobody has it yet.
+    # Give whoever ran /setup the streamer role if nobody has it yet.
     member = interaction.user
     if isinstance(member, discord.Member) and not roles[ROLE_STREAMER].members:
         try:
@@ -621,7 +622,7 @@ async def notify(interaction: discord.Interaction):
         await interaction.response.send_message("🔕 The summoning circle will no longer call you.", ephemeral=True)
     else:
         await member.add_roles(role, reason="/notify")
-        await interaction.response.send_message("🕯️ You are now **Summoned**. You'll be called when the Dragon Queen goes live!", ephemeral=True)
+        await interaction.response.send_message(f"🕯️ You are now **Summoned**. You'll be called when {STREAMER_NAME} goes live!", ephemeral=True)
 
 
 @bot.tree.command(description="See your chat rank and how close you are to the next one.")

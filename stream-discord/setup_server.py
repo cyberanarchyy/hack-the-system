@@ -20,7 +20,7 @@ from bot import (LAYOUT, RANKS, RULES_TEXT, WELCOME_TEXT, CH_RULES, CH_WELCOME, 
 
 # Names from the first (plain) version, in LAYOUT order, so an existing server is renamed
 # to the current theme instead of getting a second set of channels.
-OLD_ROLES = {"Streamer": ROLE_STREAMER, "Mod": ROLE_MOD, "Backstage": ROLE_BACKSTAGE, "Live Pings": ROLE_LIVE_PINGS}
+OLD_ROLES = {"Streamer": ROLE_STREAMER, "🐉 Dragon Queen": ROLE_STREAMER, "Mod": ROLE_MOD, "Backstage": ROLE_BACKSTAGE, "Live Pings": ROLE_LIVE_PINGS}
 OLD_LAYOUT = [
     ("📌 START HERE", ["👋┃welcome", "📜┃rules", "📢┃announcements", "🔴┃going-live", "🎯┃overwatch-news"]),
     ("💬 COMMUNITY", ["💬┃general", "📺┃stream-chat", "🎬┃clips-and-highlights", "😂┃memes", "🌀┃off-topic",
@@ -107,7 +107,7 @@ def main() -> None:
             roles[name] = call("POST", f"/guilds/{gid}/roles", json={"name": name, **spec})["id"]
             print(f"  role created: {name}")
 
-    # role order: Dragon Queen, Vampire, Coven, ranks (highest first), Summoned; all below the bot
+    # role order: streamer, Vampire, Coven, ranks (highest first), Summoned; all below the bot
     all_roles = call("GET", f"/guilds/{gid}/roles")
     bot_member = call("GET", f"/guilds/{gid}/members/{me['id']}")
     bot_top = max((r["position"] for r in all_roles if r["id"] in bot_member["roles"]), default=1)
@@ -151,7 +151,10 @@ def main() -> None:
             ch = next((x for x in channels if x.get("parent_id") == cat["id"] and x["type"] == ctype
                        and x["name"] == c.name), None)
             if ch:
-                call("PATCH", f"/channels/{ch['id']}", json={"permission_overwrites": perms})
+                body = {"permission_overwrites": perms}
+                if ctype == 0:
+                    body["topic"] = c.topic or None
+                call("PATCH", f"/channels/{ch['id']}", json=body)
                 print(f"    exists: {c.name}")
             else:
                 body = {"name": c.name, "type": ctype, "parent_id": cat["id"], "permission_overwrites": perms}
