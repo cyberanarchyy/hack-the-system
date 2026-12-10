@@ -15,8 +15,22 @@ import time
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from bot import (LAYOUT, RULES_TEXT, WELCOME_TEXT, CH_RULES, CH_WELCOME,  # noqa: E402
+from bot import (LAYOUT, RANKS, RULES_TEXT, WELCOME_TEXT, CH_RULES, CH_WELCOME,  # noqa: E402
                  ROLE_BACKSTAGE, ROLE_LIVE_PINGS, ROLE_MOD, ROLE_STREAMER)
+
+# Names from the first (plain) version, in LAYOUT order, so an existing server is renamed
+# to the current theme instead of getting a second set of channels.
+OLD_ROLES = {"Streamer": ROLE_STREAMER, "Mod": ROLE_MOD, "Backstage": ROLE_BACKSTAGE, "Live Pings": ROLE_LIVE_PINGS}
+OLD_LAYOUT = [
+    ("📌 START HERE", ["👋┃welcome", "📜┃rules", "📢┃announcements", "🔴┃going-live", "🎯┃overwatch-news"]),
+    ("💬 COMMUNITY", ["💬┃general", "📺┃stream-chat", "🎬┃clips-and-highlights", "😂┃memes", "🌀┃off-topic",
+                     "🛋️ Hangout"]),
+    ("🎮 GAMING", ["🔍┃looking-for-group", "🎉┃viewer-games", "🎯 Overwatch 5-Stack", "🎮 Squad 1", "🎮 Squad 2",
+                  "🎉 Viewer Games"]),
+    ("🛡️ MOD TEAM", ["🛡️┃mod-chat", "📋┃mod-log", "🛡️ Mod Room"]),
+    ("🔒 BACKSTAGE", ["🎬┃backstage-chat", "📝┃stream-plans", "🎙️ On Air", "🤫 Green Room"]),
+]
+OLD_CATS = {old: new for (old, _), new in zip(OLD_LAYOUT, LAYOUT)}
 
 API = "https://discord.com/api/v10"
 S = requests.Session()
@@ -72,23 +86,55 @@ def main() -> None:
 
     # roles
     existing = {r["name"]: r for r in call("GET", f"/guilds/{gid}/roles")}
+    for old, new in OLD_ROLES.items():
+        if old in existing and new not in existing:
+            existing[new] = call("PATCH", f"/guilds/{gid}/roles/{existing.pop(old)['id']}", json={"name": new})
+            print(f"  role renamed: {old} → {new}")
     specs = {
-        ROLE_STREAMER: {"permissions": str(STREAMER_PERMS), "color": 0x9146FF, "hoist": True},
-        ROLE_MOD: {"permissions": str(MOD_PERMS), "color": 0x2ECC71, "hoist": True},
-        ROLE_BACKSTAGE: {"permissions": "0", "color": 0xE91E63},
-        ROLE_LIVE_PINGS: {"permissions": "0", "mentionable": False},
+        ROLE_STREAMER: {"permissions": str(STREAMER_PERMS), "color": 0xFFD700, "hoist": True},
+        ROLE_MOD: {"permissions": str(MOD_PERMS), "color": 0xB3001B, "hoist": True},
+        ROLE_BACKSTAGE: {"permissions": "0", "color": 0x8A2BE2, "hoist": True},
+        ROLE_LIVE_PINGS: {"permissions": "0", "color": 0, "mentionable": False, "hoist": False},
+        **{name: {"permissions": "0", "color": colour, "hoist": need > 0} for name, need, colour in RANKS},
     }
     roles = {}
     for name, spec in specs.items():
         if name in existing:
             roles[name] = existing[name]["id"]
-            print(f"  role exists: {name}")
+            call("PATCH", f"/guilds/{gid}/roles/{roles[name]}", json={"color": spec["color"], "hoist": spec["hoist"]})
+            print(f"  role updated: {name}")
         else:
             roles[name] = call("POST", f"/guilds/{gid}/roles", json={"name": name, **spec})["id"]
             print(f"  role created: {name}")
 
+    # role order: Dragon Queen, Vampire, Coven, ranks (highest first), Summoned; all below the bot
+    all_roles = call("GET", f"/guilds/{gid}/roles")
+    bot_member = call("GET", f"/guilds/{gid}/members/{me['id']}")
+    bot_top = max((r["position"] for r in all_roles if r["id"] in bot_member["roles"]), default=1)
+    order = [ROLE_STREAMER, ROLE_MOD, ROLE_BACKSTAGE, *[n for n, _, _ in reversed(RANKS)], ROLE_LIVE_PINGS]
+    for _ in range(2):  # Discord sometimes misapplies a bulk reorder on the first pass
+        call("PATCH", f"/guilds/{gid}/roles",
+             json=[{"id": roles[n], "position": max(1, bot_top - 1 - i)} for i, n in enumerate(order)])
+    print("  roles ordered")
+
     # categories and channels
     channels = call("GET", f"/guilds/{gid}/channels")
+    for old_cat, old_names in OLD_LAYOUT:
+        cat = next((c for c in channels if c["type"] == 4 and c["name"] == old_cat), None)
+        if not cat:
+            continue
+        new_cat = OLD_CATS[old_cat]
+        call("PATCH", f"/channels/{cat['id']}", json={"name": new_cat.name})
+        cat["name"] = new_cat.name
+        print(f"  renamed category {old_cat} → {new_cat.name}")
+        for old_name, new_chan in zip(old_names, new_cat.channels):
+            ch = next((x for x in channels if x.get("parent_id") == cat["id"] and x["name"] == old_name), None)
+            if ch:
+                body = {"name": new_chan.name}
+                if new_chan.kind == "text":
+                    body["topic"] = new_chan.topic or None
+                ch.update(call("PATCH", f"/channels/{ch['id']}", json=body))
+                print(f"    renamed {old_name} → {ch['name']}")
     text_ids = {}
     for pos, cat_def in enumerate(LAYOUT):
         perms = overwrites(cat_def.access, gid, me["id"], roles)
@@ -121,7 +167,15 @@ def main() -> None:
     # starter messages (only into empty channels)
     for name, text in ((CH_WELCOME, WELCOME_TEXT), (CH_RULES, RULES_TEXT)):
         cid = text_ids.get(name)
-        if cid and not call("GET", f"/channels/{cid}/messages", params={"limit": 1}):
+        if not cid:
+            continue
+        msgs = call("GET", f"/channels/{cid}/messages", params={"limit": 50})
+        mine = [m for m in msgs if m["author"]["id"] == me["id"]]
+        if mine:  # refresh the bot's own starter message to the current text
+            if mine[-1]["content"] != text:
+                call("PATCH", f"/channels/{cid}/messages/{mine[-1]['id']}", json={"content": text})
+                print(f"  updated starter message in {name}")
+        elif not msgs:
             msg = call("POST", f"/channels/{cid}/messages", json={"content": text})
             call("PUT", f"/channels/{cid}/pins/{msg['id']}")
             print(f"  posted and pinned starter message in {name}")

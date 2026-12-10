@@ -6,19 +6,40 @@ A Discord bot for a streamer's community. One command (`/setup`) builds the whol
 - **Posts Overwatch news** in `#overwatch-news` automatically.
 - Lets members turn go-live pings on or off with **`/notify`**.
 
-## What `/setup` creates
+## What `/setup` creates (mythical theme)
 
 | Category | Channels | Who can see it |
 |---|---|---|
-| 📌 START HERE | welcome, rules, announcements, going-live, overwatch-news | Everyone (read-only; staff can post) |
-| 💬 COMMUNITY | general, stream-chat, clips-and-highlights, memes, off-topic, 🔊 Hangout | Everyone |
-| 🎮 GAMING | looking-for-group, viewer-games, 🔊 Overwatch 5-Stack, 🔊 Squad 1, 🔊 Squad 2, 🔊 Viewer Games | Everyone |
-| 🛡️ MOD TEAM | mod-chat, mod-log, 🔊 Mod Room | Streamer + Mods |
-| 🔒 BACKSTAGE | backstage-chat, stream-plans, 🔊 On Air, 🔊 Green Room | Streamer + Mods + Backstage role |
+| 🏰 THE GATES | 🕯️ welcome-spirits, 📜 ancient-laws (rules), 📯 royal-decrees (announcements), 🔥 the-summoning (go-live), ⚔️ overwatch-oracle (news) | Everyone (read-only; staff can post) |
+| 🌙 THE TAVERN | 🍺 tavern-hall, 🔮 stream-seance, 💎 legendary-clips, 🧪 cursed-memes, 🌫️ the-mists, 🔊 The Campfire | Everyone |
+| ⚔️ THE ARENA | 🗺️ find-your-party, 🏆 trials-of-the-realm, 🔊 Overwatch Warband (5 max), 🔊 Dragons Lair, 🔊 Wolf Den, 🔊 The Colosseum | Everyone |
+| 🦇 THE CRYPT | 🩸 vampire-council, 📖 book-of-sins (mod log), 🔊 The Coffin Room | Dragon Queen + Vampires |
+| 🔮 THE INNER SANCTUM | 🌌 the-sanctum, 📝 spell-book, 🔊 The Ritual, 🔊 The Veil | Dragon Queen + Vampires + Coven |
 
-**Roles:** `Streamer` (her), `Mod`, `Backstage` (trusted friends/guests for the private section), `Live Pings` (members who want go-live pings).
+Channel names use small-caps lettering (ᴛʜɪꜱ ꜱᴛʏʟᴇ), set by `sc()` in `bot.py`.
 
-It also posts and pins a starter welcome message and rules (edit or delete them freely). Running `/setup` again won't create duplicates; it adds anything missing and resets permissions on the bot's categories.
+**Roles**
+- 🐉 **Dragon Queen**: the streamer
+- 🧛 **Vampire**: mods
+- 🔮 **Coven**: trusted friends allowed into the Inner Sanctum
+- 🕯️ **Summoned**: pinged when she goes live (members toggle it with `/notify`)
+
+**Chat ranks.** Everyone starts as 👻 **Spirit** and levels up by chatting. A message counts at most once a minute, so spam doesn't help.
+
+| Rank | Messages |
+|---|---|
+| 👻 Spirit | 0 |
+| 🧚 Fae | 15 |
+| 🐺 Werewolf | 60 |
+| 🧙 Sorcerer | 180 |
+| 🔥 Phoenix | 450 |
+| 🌌 Ancient | 1000 |
+
+The bot announces each rank-up in the channel where it happened. `/rank` shows progress and `/leaderboard` the top 10. Thresholds live in `RANKS` in `bot.py`.
+
+Newcomers get 👻 Spirit on their first message. To give it the moment they join, turn on **Server Members Intent** (Developer Portal → Bot) and set `MEMBERS_INTENT=1` in `.env`.
+
+`setup_server.py` builds or updates the same layout over Discord's REST API without running the bot: `DISCORD_TOKEN=... python setup_server.py <server id>`. It renames a server built with the earlier plain names rather than duplicating it.
 
 ## Setup (about 15 minutes)
 
@@ -42,8 +63,8 @@ python bot.py
 ```
 
 ### 4. In Discord
-1. Type `/setup` (as the server owner/admin). Whoever runs it gets the `Streamer` role if nobody has it yet.
-2. Give mods the `Mod` role and trusted friends `Backstage`.
+1. Type `/setup` (as the server owner/admin). Whoever runs it gets 🐉 Dragon Queen if nobody has it yet.
+2. Give her 🐉 Dragon Queen, mods 🧛 Vampire and trusted friends 🔮 Coven.
 3. Type `/testlive` to preview a go-live post (it doesn't ping anyone).
 4. Drag the bot's own role to the **top** of the role list (Server Settings → Roles) so it can hand out roles.
 
@@ -55,7 +76,7 @@ The bot only works while `bot.py` is running. Options:
 `state.json` (created automatically) remembers which stream and news stories were already posted, so restarts don't double-post.
 
 ## Tips
-- **Official Overwatch announcements:** in the official Overwatch Discord, find an announcement channel and click **Follow** → pick `#overwatch-news`. That works alongside the bot's news feed.
+- **Official Overwatch announcements:** in the official Overwatch Discord, find an announcement channel and click **Follow** → pick the overwatch-oracle channel. That works alongside the bot's news feed.
 - **Different news sources:** set `NEWS_FEEDS` in `.env` to a comma-separated list of RSS feeds.
 - Stream crashed and came back within 10 minutes? The bot re-posts without pinging everyone again.
 - Channel names are set at the top of `bot.py` (`LAYOUT`) if you want to rename or add channels. Rename them in `bot.py` before running `/setup`, or the bot will create a second copy.

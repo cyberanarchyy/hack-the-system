@@ -3,8 +3,11 @@
 Stream community Discord bot.
 
   /setup    builds the whole server: roles, categories, channels, permissions
-  /notify   lets members toggle the "Live Pings" role for go-live pings
+  /notify   lets members toggle the "Summoned" role for go-live pings
+  /rank     shows your chat rank; /leaderboard shows the most active members
   /testlive posts a sample go-live announcement (admins only)
+
+Chat ranks: newcomers are Spirits; chatting levels them up (Fae, Werewolf, Sorcerer, Phoenix, Ancient).
 
 Background jobs:
   * checks Twitch every minute and announces in #going-live when the stream starts,
@@ -41,6 +44,9 @@ TWITCH_CLIENT_SECRET = os.getenv("TWITCH_CLIENT_SECRET", "")
 TWITCH_USERNAME = os.getenv("TWITCH_USERNAME", "").strip().lower()
 LIVE_CHECK_SECONDS = int(os.getenv("LIVE_CHECK_SECONDS", "60"))
 NEWS_CHECK_MINUTES = int(os.getenv("NEWS_CHECK_MINUTES", "15"))
+# Set to 1 after turning on "Server Members Intent" in the Developer Portal (Bot tab):
+# newcomers then become Spirits the moment they join, instead of on their first message.
+MEMBERS_INTENT = os.getenv("MEMBERS_INTENT", "0") == "1"
 NEWS_FEEDS = [
     u.strip()
     for u in os.getenv(
@@ -54,18 +60,51 @@ STATE_FILE = Path(os.getenv("STATE_FILE", Path(__file__).with_name("state.json")
 # ── Server layout ─────────────────────────────────────────────────────────────
 # Names are what the bot looks for, so re-running /setup updates rather than duplicates.
 
-ROLE_STREAMER = "Streamer"
-ROLE_MOD = "Mod"
-ROLE_BACKSTAGE = "Backstage"
-ROLE_LIVE_PINGS = "Live Pings"
+_SMALL_CAPS = str.maketrans("abcdefghijklmnopqrstuvwxyz", "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ")
 
-CH_WELCOME = "👋┃welcome"
-CH_RULES = "📜┃rules"
-CH_ANNOUNCE = "📢┃announcements"
-CH_LIVE = "🔴┃going-live"
-CH_NEWS = "🎯┃overwatch-news"
-CH_MOD_LOG = "📋┃mod-log"
-CH_BACKSTAGE = "🎬┃backstage-chat"
+
+def sc(text: str) -> str:
+    """Fancy small-caps lettering for channel names (ᴛʜɪꜱ ʟᴏᴏᴋꜱ ʟɪᴋᴇ ᴛʜɪꜱ)."""
+    return text.lower().translate(_SMALL_CAPS)
+
+
+ROLE_STREAMER = "🐉 Dragon Queen"
+ROLE_MOD = "🧛 Vampire"
+ROLE_BACKSTAGE = "🔮 Coven"
+ROLE_LIVE_PINGS = "🕯️ Summoned"
+
+# Chat ranks: (role name, messages needed, colour). Everyone starts as a Spirit.
+# Messages only count once a minute per person, so spamming doesn't level you up.
+RANKS = [
+    ("👻 Spirit", 0, 0xB9C4D0),
+    ("🧚 Fae", 15, 0x7DF9C1),
+    ("🐺 Werewolf", 60, 0x9B7653),
+    ("🧙 Sorcerer", 180, 0x5B8CFF),
+    ("🔥 Phoenix", 450, 0xFF7A1A),
+    ("🌌 Ancient", 1000, 0xC77DFF),
+]
+RANK_NAMES = [r[0] for r in RANKS]
+RANK_LINES = [
+    "",
+    "Tiny wings, big mischief 🧚",
+    "The moon answers your howl 🌕",
+    "Arcane power flows through you 🪄",
+    "Reborn in flame. The realm feels your heat 🔥",
+    "You are older than the stars themselves 🌌",
+]
+
+
+def rank_index(xp: int) -> int:
+    return max(i for i, (_, need, _) in enumerate(RANKS) if xp >= need)
+XP_COOLDOWN_SECONDS = 60
+
+CH_WELCOME = "🕯️┃" + sc("welcome-spirits")
+CH_RULES = "📜┃" + sc("ancient-laws")
+CH_ANNOUNCE = "📯┃" + sc("royal-decrees")
+CH_LIVE = "🔥┃" + sc("the-summoning")
+CH_NEWS = "⚔️┃" + sc("overwatch-oracle")
+CH_MOD_LOG = "📖┃" + sc("book-of-sins")
+CH_BACKSTAGE = "🌌┃" + sc("the-sanctum")
 
 
 @dataclass
@@ -85,58 +124,61 @@ class Cat:
 
 
 LAYOUT = [
-    Cat("📌 START HERE", "read_only", [
-        Chan(CH_WELCOME, topic="Welcome to the community!"),
-        Chan(CH_RULES, topic="Read these before chatting."),
-        Chan(CH_ANNOUNCE, topic="Stream schedule and server news."),
-        Chan(CH_LIVE, topic="The bot posts here when the stream goes live. Use /notify to get pinged."),
-        Chan(CH_NEWS, topic="Overwatch patch notes, events and news, posted automatically."),
+    Cat("🏰 THE GATES", "read_only", [
+        Chan(CH_WELCOME, topic="✨ Welcome, wandering spirit. Your journey begins here."),
+        Chan(CH_RULES, topic="📜 The ancient laws of the realm. Read before you speak."),
+        Chan(CH_ANNOUNCE, topic="📯 Decrees from the Dragon Queen: schedule and realm news."),
+        Chan(CH_LIVE, topic="🔥 The summoning circle lights up when she goes live. Type /notify to be Summoned."),
+        Chan(CH_NEWS, topic="⚔️ Visions from the Oracle: Overwatch patches, events and news."),
     ]),
-    Cat("💬 COMMUNITY", "public", [
-        Chan("💬┃general", topic="Hang out and chat."),
-        Chan("📺┃stream-chat", topic="Talk about the stream while it's on.", slowmode=3),
-        Chan("🎬┃clips-and-highlights", topic="Share your favourite clips from stream."),
-        Chan("😂┃memes"),
-        Chan("🌀┃off-topic"),
-        Chan("🛋️ Hangout", kind="voice"),
+    Cat("🌙 THE TAVERN", "public", [
+        Chan("🍺┃" + sc("tavern-hall"), topic="🍺 Pull up a stool, traveller. General chat."),
+        Chan("🔮┃" + sc("stream-seance"), topic="🔮 Commune with fellow spirits during the stream.", slowmode=3),
+        Chan("💎┃" + sc("legendary-clips"), topic="💎 Treasures from the stream. Share your best clips."),
+        Chan("🧪┃" + sc("cursed-memes"), topic="🧪 Brewed with questionable magic."),
+        Chan("🌫️┃" + sc("the-mists"), topic="🌫️ Off-topic wanderings."),
+        Chan("🔥 " + sc("The Campfire"), kind="voice"),
     ]),
-    Cat("🎮 GAMING", "public", [
-        Chan("🔍┃looking-for-group", topic="Post your platform, rank, role and what you want to play."),
-        Chan("🎉┃viewer-games", topic="Sign-ups and info for community game nights."),
-        Chan("🎯 Overwatch 5-Stack", kind="voice", user_limit=5),
-        Chan("🎮 Squad 1", kind="voice"),
-        Chan("🎮 Squad 2", kind="voice"),
-        Chan("🎉 Viewer Games", kind="voice"),
+    Cat("⚔️ THE ARENA", "public", [
+        Chan("🗺️┃" + sc("find-your-party"),
+             topic="🗺️ Seek companions: post your platform, rank, role and quest."),
+        Chan("🏆┃" + sc("trials-of-the-realm"), topic="🏆 Viewer games, tournaments and sign-ups."),
+        Chan("⚔️ " + sc("Overwatch Warband"), kind="voice", user_limit=5),
+        Chan("🐉 " + sc("Dragons Lair"), kind="voice"),
+        Chan("🐺 " + sc("Wolf Den"), kind="voice"),
+        Chan("🏆 " + sc("The Colosseum"), kind="voice"),
     ]),
-    Cat("🛡️ MOD TEAM", "mods", [
-        Chan("🛡️┃mod-chat", topic="Private mod discussion."),
-        Chan(CH_MOD_LOG, topic="Notes on warnings, timeouts and bans."),
-        Chan("🛡️ Mod Room", kind="voice"),
+    Cat("🦇 THE CRYPT", "mods", [
+        Chan("🩸┃" + sc("vampire-council"), topic="🩸 Where the Vampires convene. Mods only."),
+        Chan(CH_MOD_LOG, topic="📖 Record of warnings, timeouts and banishments."),
+        Chan("⚰️ " + sc("The Coffin Room"), kind="voice"),
     ]),
-    Cat("🔒 BACKSTAGE", "backstage", [
-        Chan(CH_BACKSTAGE, topic="Private: streamer, mods and invited guests. The bot pings here when she goes live."),
-        Chan("📝┃stream-plans", topic="Plans, ideas and to-dos for upcoming streams."),
-        Chan("🎙️ On Air", kind="voice"),
-        Chan("🤫 Green Room", kind="voice"),
+    Cat("🔮 THE INNER SANCTUM", "backstage", [
+        Chan(CH_BACKSTAGE, topic="🌌 The Dragon Queen, her Vampires and the Coven. The bot whispers here when she goes live."),
+        Chan("📝┃" + sc("spell-book"), topic="📝 Stream plans, ideas and rituals to come."),
+        Chan("🌕 " + sc("The Ritual"), kind="voice"),
+        Chan("🌑 " + sc("The Veil"), kind="voice"),
     ]),
 ]
 
 WELCOME_TEXT = (
-    "# Welcome! 💜\n"
-    "Glad you're here. Quick tour:\n"
-    f"• Read the rules in the rules channel\n"
-    f"• Want a ping when the stream starts? Type `/notify`\n"
-    f"• Find people to play with in **🎮 GAMING**\n"
-    f"• Overwatch news lands in the overwatch-news channel automatically"
+    "# ✨ Welcome to the realm, wandering spirit ✨\n"
+    "You arrive as a **👻 Spirit**. Chat in the Tavern and your power grows:\n"
+    "👻 Spirit → 🧚 Fae → 🐺 Werewolf → 🧙 Sorcerer → 🔥 Phoenix → 🌌 Ancient\n\n"
+    "🔥 Want to be **Summoned** when the Dragon Queen goes live? Type `/notify`\n"
+    "📜 Read the ancient laws before you speak\n"
+    "⚔️ Find a party for Overwatch and more in **THE ARENA**\n"
+    "🧛 The **Vampires** keep the peace. Ask them if you need help\n"
+    "📊 Check your power with `/rank`, and see the mightiest with `/leaderboard`"
 )
 RULES_TEXT = (
-    "# Server rules\n"
-    "1. Be kind. No harassment, hate speech or slurs.\n"
-    "2. No spam, self-promo or unsolicited DMs.\n"
-    "3. No backseating or spoilers in stream chat unless asked.\n"
-    "4. Keep it SFW.\n"
-    "5. Don't share anyone's personal information.\n"
-    "6. Mods have the final say. Questions? Ask a mod.\n"
+    "# 📜 The Ancient Laws\n"
+    "**I.** Be kind to all creatures. No harassment, hate speech or slurs.\n"
+    "**II.** No spam, self-promotion or unsummoned DMs.\n"
+    "**III.** No backseating or spoilers in the séance unless the Queen asks.\n"
+    "**IV.** Keep the realm SFW.\n"
+    "**V.** Never reveal another soul's personal information.\n"
+    "**VI.** The 🧛 Vampires have the final word. Break the laws and face banishment.\n"
 )
 
 # ── State (survives restarts so nothing is posted twice) ─────────────────────
@@ -213,26 +255,26 @@ def live_embed(stream: dict, avatar: str | None) -> discord.Embed:
     embed = discord.Embed(
         title=stream.get("title") or "Live now!",
         url=url,
-        color=0x9146FF,
-        description=f"**{stream.get('user_name', login)}** is live! Come hang out 💜",
+        color=0xFF5A1F,
+        description=f"🔥 The summoning circle is lit! **{stream.get('user_name', login)}** has risen. Gather, spirits ✨",
     )
-    embed.set_author(name=f"{stream.get('user_name', login)} is LIVE", url=url, icon_url=avatar)
+    embed.set_author(name=f"🐉 {stream.get('user_name', login)} is LIVE", url=url, icon_url=avatar)
     if stream.get("game_name"):
-        embed.add_field(name="Playing", value=stream["game_name"], inline=True)
-    embed.add_field(name="Watch", value=f"[twitch.tv/{login}]({url})", inline=True)
+        embed.add_field(name="⚔️ Quest", value=stream["game_name"], inline=True)
+    embed.add_field(name="🔮 Portal", value=f"[twitch.tv/{login}]({url})", inline=True)
     thumb = stream.get("thumbnail_url", "")
     if thumb:
         # cache-buster so Discord shows a fresh preview each stream
         embed.set_image(url=thumb.replace("{width}", "1280").replace("{height}", "720") + f"?t={int(time.time())}")
     if avatar:
         embed.set_thumbnail(url=avatar)
-    embed.set_footer(text="Use /notify to get pinged next time")
+    embed.set_footer(text="🕯️ Type /notify to be Summoned next time")
     return embed
 
 
 def watch_button(login: str) -> discord.ui.View:
     view = discord.ui.View()
-    view.add_item(discord.ui.Button(label="Watch on Twitch", url=f"https://twitch.tv/{login}", emoji="🔴"))
+    view.add_item(discord.ui.Button(label="Enter the portal", url=f"https://twitch.tv/{login}", emoji="🔥"))
     return view
 
 
@@ -241,8 +283,11 @@ def watch_button(login: str) -> discord.ui.View:
 
 class StreamBot(commands.Bot):
     def __init__(self):
-        super().__init__(command_prefix=commands.when_mentioned, intents=discord.Intents.default())
+        intents = discord.Intents.default()
+        intents.members = MEMBERS_INTENT
+        super().__init__(command_prefix=commands.when_mentioned, intents=intents)
         self.state = load_state()
+        self.xp_cooldown: dict[int, float] = {}
         self.http_session: aiohttp.ClientSession | None = None
         self.twitch: Twitch | None = None
 
@@ -318,7 +363,7 @@ class StreamBot(commands.Bot):
         recently_ended = time.time() - self.state.get("live", {}).get("ended_at", 0) < 600
         ping = f"{role.mention} " if role and not test and not recently_ended else ""
         msg = await ch.send(
-            content=f"{ping}🔴 **{name} just went live!**" + (" *(test)*" if test else ""),
+            content=f"{ping}🔥 **The summoning has begun! {name} is live!**" + (" *(test)*" if test else ""),
             embed=live_embed(stream, avatar),
             view=watch_button(stream.get("user_login", TWITCH_USERNAME)),
             allowed_mentions=discord.AllowedMentions(roles=True),
@@ -329,7 +374,7 @@ class StreamBot(commands.Bot):
         save_state(self.state)
         backstage = self.channel(guild, CH_BACKSTAGE)
         if backstage:
-            await backstage.send(f"🔴 **On air!** Stream started: *{stream.get('title', '')}*. Good luck! 💜")
+            await backstage.send(f"🌕 **The ritual has begun!** On air: *{stream.get('title', '')}*. Good luck, my Queen 🐉")
 
     async def mark_offline(self, guild: discord.Guild) -> None:
         live = self.state["live"]
@@ -346,9 +391,9 @@ class StreamBot(commands.Bot):
         if msg.embeds:
             embed = msg.embeds[0]
             embed.color = 0x4F545C
-            embed.description = "Stream has ended. Thanks for hanging out! 💜"
-            embed.set_footer(text="Use /notify to get pinged next time")
-            await msg.edit(content="⚫ Stream ended. Catch the next one!", embed=embed)
+            embed.description = "🌑 The portal has closed. Thank you for answering the summons, spirits ✨"
+            embed.set_footer(text="🕯️ Type /notify to be Summoned next time")
+            await msg.edit(content="🌑 The summoning has ended. Until next time…", embed=embed)
 
     # ── Overwatch news ───────────────────────────────────────────────────────
 
@@ -381,18 +426,65 @@ class StreamBot(commands.Bot):
             return  # don't flood the channel with old stories the first time
         for feed, entry in reversed(fresh[:5]):  # oldest first, cap per check
             embed = discord.Embed(
-                title=entry.get("title", "Overwatch news")[:256],
+                title=("⚔️ " + entry.get("title", "Overwatch news"))[:256],
                 url=entry.get("link"),
                 color=0xF99E1A,
             )
             source = entry.get("source", {}).get("title") or feed.feed.get("title", "")
             if source:
                 embed.set_footer(text=source[:2048])
-            await ch.send(embed=embed)
+            await ch.send(content="🔮 **A vision from the Oracle…**", embed=embed)
 
     @news_loop.before_loop
     async def _before_news(self) -> None:
         await self.wait_until_ready()
+
+    # ── Chat ranks ───────────────────────────────────────────────────────────
+
+    async def on_member_join(self, member: discord.Member) -> None:
+        if not member.bot:
+            await self.sync_rank(member, announce_in=None)
+
+    async def on_message(self, message: discord.Message) -> None:
+        if message.author.bot or not isinstance(message.author, discord.Member):
+            return
+        if GUILD_ID and message.guild.id != GUILD_ID:
+            return
+        uid = message.author.id
+        now = time.time()
+        if now - self.xp_cooldown.get(uid, 0) >= XP_COOLDOWN_SECONDS:
+            self.xp_cooldown[uid] = now
+            xp = self.state.setdefault("xp", {})
+            xp[str(uid)] = xp.get(str(uid), 0) + 1
+            save_state(self.state)
+        await self.sync_rank(message.author, announce_in=message.channel)
+
+    def xp_of(self, user_id: int) -> int:
+        return self.state.get("xp", {}).get(str(user_id), 0)
+
+    async def sync_rank(self, member: discord.Member, announce_in) -> None:
+        """Make sure the member holds exactly the rank role their activity has earned."""
+        level = rank_index(self.xp_of(member.id))
+        want = discord.utils.get(member.guild.roles, name=RANKS[level][0])
+        if want is None:
+            return  # ranks not set up yet
+        old = [r for r in member.roles if r.name in RANK_NAMES and r != want]
+        if want in member.roles and not old:
+            return
+        try:
+            if want not in member.roles:
+                await member.add_roles(want, reason="Chat rank")
+            if old:
+                await member.remove_roles(*old, reason="Chat rank")
+        except discord.HTTPException as e:
+            log.warning("Couldn't update rank for %s: %s", member, e)
+            return
+        had_lower = any(RANK_NAMES.index(r.name) < level for r in old)
+        if announce_in is not None and level > 0 and had_lower:
+            await announce_in.send(
+                f"✨ {member.mention} has ascended to **{RANKS[level][0]}**! {RANK_LINES[level]}",
+                allowed_mentions=discord.AllowedMentions(users=True),
+            )
 
 
 bot = StreamBot()
@@ -454,12 +546,23 @@ async def setup(interaction: discord.Interaction):
                           priority_speaker=True)
     roles = {
         ROLE_STREAMER: await ensure_role(guild, ROLE_STREAMER, permissions=streamer_perms,
-                                         colour=discord.Colour(0x9146FF), hoist=True),
+                                         colour=discord.Colour(0xFFD700), hoist=True),
         ROLE_MOD: await ensure_role(guild, ROLE_MOD, permissions=mod_perms,
-                                    colour=discord.Colour(0x2ECC71), hoist=True),
-        ROLE_BACKSTAGE: await ensure_role(guild, ROLE_BACKSTAGE, colour=discord.Colour(0xE91E63)),
+                                    colour=discord.Colour(0xB3001B), hoist=True),
+        ROLE_BACKSTAGE: await ensure_role(guild, ROLE_BACKSTAGE, colour=discord.Colour(0x8A2BE2), hoist=True),
         ROLE_LIVE_PINGS: await ensure_role(guild, ROLE_LIVE_PINGS, mentionable=False),
     }
+    rank_roles = [await ensure_role(guild, name, colour=discord.Colour(colour), hoist=need > 0)
+                  for name, need, colour in RANKS]
+    # Order: Dragon Queen, Vampire, Coven, ranks (highest first), Summoned, all under the bot's own role.
+    order = [roles[ROLE_STREAMER], roles[ROLE_MOD], roles[ROLE_BACKSTAGE], *reversed(rank_roles),
+             roles[ROLE_LIVE_PINGS]]
+    top = guild.me.top_role.position
+    try:
+        for _ in range(2):  # Discord sometimes misapplies a bulk reorder on the first pass
+            await guild.edit_role_positions({r: max(1, top - 1 - i) for i, r in enumerate(order)})
+    except discord.HTTPException as e:
+        log.warning("Couldn't order roles: %s", e)
 
     created = []
     for cat_def in LAYOUT:
@@ -500,7 +603,8 @@ async def setup(interaction: discord.Interaction):
     summary = f"✅ Server is set up. Created {len(created)} channel(s)." if created else \
         "✅ Everything already existed. Permissions refreshed."
     summary += (f"\n\nNext: give mods the **{ROLE_MOD}** role and trusted friends **{ROLE_BACKSTAGE}** "
-                f"(Server Settings → Members). Members get **{ROLE_LIVE_PINGS}** with `/notify`.")
+                f"(Server Settings → Members). Members get **{ROLE_LIVE_PINGS}** with `/notify`. "
+                f"Everyone starts as **{RANKS[0][0]}** and ranks up by chatting.")
     await interaction.followup.send(summary, ephemeral=True)
 
 
@@ -509,15 +613,48 @@ async def setup(interaction: discord.Interaction):
 async def notify(interaction: discord.Interaction):
     role = discord.utils.get(interaction.guild.roles, name=ROLE_LIVE_PINGS)
     if role is None:
-        await interaction.response.send_message("Ask an admin to run /setup first.", ephemeral=True)
+        await interaction.response.send_message("The realm isn't ready yet. Ask an admin to run /setup.", ephemeral=True)
         return
     member = interaction.user
     if role in member.roles:
         await member.remove_roles(role, reason="/notify")
-        await interaction.response.send_message("🔕 You won't be pinged when the stream goes live.", ephemeral=True)
+        await interaction.response.send_message("🔕 The summoning circle will no longer call you.", ephemeral=True)
     else:
         await member.add_roles(role, reason="/notify")
-        await interaction.response.send_message("🔔 You'll be pinged when the stream goes live!", ephemeral=True)
+        await interaction.response.send_message("🕯️ You are now **Summoned**. You'll be called when the Dragon Queen goes live!", ephemeral=True)
+
+
+@bot.tree.command(description="See your chat rank and how close you are to the next one.")
+@app_commands.guild_only()
+async def rank(interaction: discord.Interaction, member: discord.Member | None = None):
+    member = member or interaction.user
+    xp = bot.xp_of(member.id)
+    level = rank_index(xp)
+    name = RANKS[level][0]
+    embed = discord.Embed(title=f"{name}", color=RANKS[level][2],
+                          description=f"{member.mention} has chatted **{xp}** times in the realm.")
+    if level + 1 < len(RANKS):
+        nxt, need, _ = RANKS[level + 1]
+        cur = RANKS[level][1]
+        filled = int(10 * (xp - cur) / max(1, need - cur))
+        embed.add_field(name=f"Next: {nxt}", value=f"{'🟪' * filled}{'⬛' * (10 - filled)}  {xp}/{need}")
+    else:
+        embed.add_field(name="Max rank", value="Nothing in the realm is older than you 🌌")
+    embed.set_thumbnail(url=member.display_avatar.url)
+    await interaction.response.send_message(embed=embed)
+
+
+@bot.tree.command(description="The most powerful beings in the realm.")
+@app_commands.guild_only()
+async def leaderboard(interaction: discord.Interaction):
+    xp = sorted(bot.state.get("xp", {}).items(), key=lambda kv: kv[1], reverse=True)[:10]
+    if not xp:
+        await interaction.response.send_message("The realm is quiet… nobody has chatted yet 👻")
+        return
+    medals = ["🥇", "🥈", "🥉"] + ["✨"] * 7
+    lines = [f"{medals[i]} <@{uid}> · {RANKS[rank_index(n)][0]} · {n}" for i, (uid, n) in enumerate(xp)]
+    embed = discord.Embed(title="🏆 Legends of the Realm", description="\n".join(lines), color=0xC77DFF)
+    await interaction.response.send_message(embed=embed, allowed_mentions=discord.AllowedMentions.none())
 
 
 @bot.tree.command(description="Post a sample go-live announcement (no ping).")
