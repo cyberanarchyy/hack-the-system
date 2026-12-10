@@ -39,6 +39,12 @@ The bot announces each rank-up in the channel where it happened. `/rank` shows p
 
 Newcomers get 👻 Spirit on their first message. To give it the moment they join, turn on **Server Members Intent** (Developer Portal → Bot) and set `MEMBERS_INTENT=1` in `.env`.
 
+**Self-roles.** New members pick these on Discord's join screen, and anyone can change them later under **Channels & Roles** at the top of the channel list:
+- On the join screen: 🕯️ Summoned (go-live pings), age, region, favourite games
+- Under Channels & Roles only: pronouns, platform, Overwatch role, extras (Viewer Games pings, Artist, Clipper)
+
+They're defined in `SELF_ROLE_PROMPTS` in `bot.py`. Discord allows only 4 questions on the join screen (`ONBOARDING_QUESTIONS`). `setup_onboarding.py <server id>` creates the roles and sets up Onboarding. It also turns on Community mode, which Onboarding needs: the rules channel is set, Discord's updates go to the mod channel, and members need a verified email. This all works without the bot running.
+
 `setup_server.py` builds or updates the same layout over Discord's REST API without running the bot: `DISCORD_TOKEN=... python setup_server.py <server id>`. It renames a server built with the earlier plain names rather than duplicating it.
 
 ## Setup (about 15 minutes)

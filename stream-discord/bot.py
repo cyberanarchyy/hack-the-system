@@ -167,6 +167,7 @@ WELCOME_TEXT = (
     "You arrive as a **👻 Spirit**. Chat in the Tavern and your power grows:\n"
     "👻 Spirit → 🧚 Fae → 🐺 Werewolf → 🧙 Sorcerer → 🔥 Phoenix → 🌌 Ancient\n\n"
     f"🔥 Want to be **Summoned** when {STREAMER_NAME} goes live? Type `/notify`\n"
+    "🎭 Show off your age, realm, games, pronouns and platform: tap **Channels & Roles** at the top of the channel list\n"
     "📜 Read the ancient laws before you speak\n"
     "⚔️ Find a party for Overwatch and more in **THE ARENA**\n"
     "🧛 The **Vampires** keep the peace. Ask them if you need help\n"
@@ -181,6 +182,71 @@ RULES_TEXT = (
     "**V.** Never reveal another soul's personal information.\n"
     "**VI.** The 🧛 Vampires have the final word. Break the laws and face banishment.\n"
 )
+
+# Self-roles members pick when they join (Discord Onboarding) and can change any time under
+# "Channels & Roles". Each prompt: (title, single choice?, [(emoji, role name, description)]).
+# Roles named with ROLE_LIVE_PINGS reuse that role, so picking it = /notify.
+# Discord shows at most ONBOARDING_QUESTIONS on the join screen; the rest are under "Channels & Roles".
+ONBOARDING_QUESTIONS = 4
+SELF_ROLE_PROMPTS = [
+    (f"🕯️ Be Summoned when {STREAMER_NAME} goes live?", False, [
+        ("🕯️", ROLE_LIVE_PINGS, "Get pinged the moment the stream starts"),
+    ]),
+    ("🎂 How many moons have you seen?", True, [
+        ("🌱", "Under 18", ""),
+        ("🌿", "18–24", ""),
+        ("🌳", "25–34", ""),
+        ("🌲", "35+", ""),
+    ]),
+    ("🌍 Which realm do you hail from?", True, [
+        ("🗽", "North America", ""),
+        ("🌴", "South America", ""),
+        ("🏰", "Europe", ""),
+        ("🦁", "Africa", ""),
+        ("🏯", "Asia", ""),
+        ("🕌", "Middle East", ""),
+        ("🦘", "Oceania", ""),
+    ]),
+    ("⚔️ Favourite quests (games)", False, [
+        ("🎯", "Overwatch", ""),
+        ("🦸", "Marvel Rivals", ""),
+        ("🔫", "Valorant", ""),
+        ("🪂", "Fortnite", ""),
+        ("🏹", "Apex Legends", ""),
+        ("💥", "Call of Duty", ""),
+        ("⛏️", "Minecraft", ""),
+        ("🧱", "Roblox", ""),
+        ("🚗", "GTA", ""),
+        ("🧙", "League of Legends", ""),
+        ("👻", "Horror Games", ""),
+        ("🌸", "Cozy Games", ""),
+    ]),
+    ("💬 Your pronouns", False, [
+        ("💜", "she/her", ""),
+        ("💙", "he/him", ""),
+        ("💛", "they/them", ""),
+        ("🤍", "any pronouns", ""),
+        ("❔", "ask my pronouns", ""),
+    ]),
+    ("🎮 Where do you do battle?", False, [
+        ("🖥️", "PC", ""),
+        ("🎮", "PlayStation", ""),
+        ("💚", "Xbox", ""),
+        ("🍄", "Nintendo Switch", ""),
+        ("📱", "Mobile", ""),
+    ]),
+    ("🦸 Your Overwatch role", False, [
+        ("🛡️", "Tank", ""),
+        ("⚔️", "Damage", ""),
+        ("💉", "Support", ""),
+        ("🔄", "Flex", ""),
+    ]),
+    ("🎉 Join in on…", False, [
+        ("🏆", "Viewer Games", "Get pinged for community game nights"),
+        ("🎨", "Artist", "You make fan art, emotes or edits"),
+        ("🎬", "Clipper", "You clip the best stream moments"),
+    ]),
+]
 
 # ── State (survives restarts so nothing is posted twice) ─────────────────────
 
