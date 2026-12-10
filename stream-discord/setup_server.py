@@ -44,7 +44,11 @@ PUB_THREADS, PRIV_THREADS = 1 << 35, 1 << 36
 KICK, BAN, MODERATE, NICKS, MUTE, DEAFEN, MOVE, AUDIT = 1 << 1, 1 << 2, 1 << 40, 1 << 27, 1 << 22, 1 << 23, 1 << 24, 1 << 7
 MANAGE_CH, MANAGE_ROLES, MANAGE_EVENTS, PRIORITY = 1 << 4, 1 << 28, 1 << 33, 1 << 8
 MOD_PERMS = KICK | BAN | MODERATE | MANAGE_MSG | NICKS | MUTE | DEAFEN | MOVE | AUDIT
-STREAMER_PERMS = MOD_PERMS | MANAGE_CH | MANAGE_ROLES | MANAGE_EVENTS | MENTION_ALL | PRIORITY
+MANAGE_GUILD, MANAGE_EXPRESSIONS, CREATE_EXPRESSIONS = 1 << 5, 1 << 30, 1 << 43
+MANAGE_WEBHOOKS, MANAGE_THREADS, CREATE_EVENTS, INSIGHTS = 1 << 29, 1 << 34, 1 << 44, 1 << 19
+# The streamer runs her own server: icon, banner, name, emojis/stickers, events, webhooks, insights.
+STREAMER_PERMS = (MOD_PERMS | MANAGE_CH | MANAGE_ROLES | MANAGE_EVENTS | MENTION_ALL | PRIORITY | MANAGE_GUILD
+                  | MANAGE_EXPRESSIONS | CREATE_EXPRESSIONS | MANAGE_WEBHOOKS | MANAGE_THREADS | CREATE_EVENTS | INSIGHTS)
 
 
 def call(method: str, path: str, **kw):
@@ -101,7 +105,10 @@ def main() -> None:
     for name, spec in specs.items():
         if name in existing:
             roles[name] = existing[name]["id"]
-            call("PATCH", f"/guilds/{gid}/roles/{roles[name]}", json={"color": spec["color"], "hoist": spec["hoist"]})
+            update = {"color": spec["color"], "hoist": spec["hoist"]}
+            if name in (ROLE_STREAMER, ROLE_MOD):
+                update["permissions"] = spec["permissions"]
+            call("PATCH", f"/guilds/{gid}/roles/{roles[name]}", json=update)
             print(f"  role updated: {name}")
         else:
             roles[name] = call("POST", f"/guilds/{gid}/roles", json={"name": name, **spec})["id"]

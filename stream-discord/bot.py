@@ -609,6 +609,9 @@ async def setup(interaction: discord.Interaction):
                                     manage_messages=True, manage_nicknames=True, mute_members=True,
                                     move_members=True, deafen_members=True, view_audit_log=True)
     streamer_perms = discord.Permissions(mod_perms.value)
+    # The streamer runs her own server: icon, banner, name, emojis/stickers, events, webhooks, insights.
+    streamer_perms.update(manage_guild=True, manage_expressions=True, create_expressions=True,
+                          manage_webhooks=True, manage_threads=True, create_events=True, view_guild_insights=True)
     streamer_perms.update(manage_channels=True, manage_roles=True, manage_events=True, mention_everyone=True,
                           priority_speaker=True)
     roles = {
