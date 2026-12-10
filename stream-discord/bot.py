@@ -10,7 +10,7 @@ Stream community Discord bot.
 Chat ranks: newcomers are Spirits; chatting levels them up (Fae, Werewolf, Sorcerer, Phoenix, Ancient).
 
 Background jobs:
-  * checks Twitch every minute and announces in #going-live when the stream starts,
+  * checks Twitch every minute and announces in the-summoning channel when the stream starts,
     then marks the post as ended when the stream goes offline
   * checks Overwatch news feeds every 15 minutes and posts new stories in #overwatch-news
 """
@@ -592,7 +592,7 @@ async def setup(interaction: discord.Interaction):
     if rules:
         await post_once(rules, RULES_TEXT)
 
-    # Give whoever ran /setup the Streamer role if nobody has it yet.
+    # Give whoever ran /setup the Dragon Queen role if nobody has it yet.
     member = interaction.user
     if isinstance(member, discord.Member) and not roles[ROLE_STREAMER].members:
         try:

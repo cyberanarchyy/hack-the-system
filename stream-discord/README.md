@@ -2,9 +2,9 @@
 
 A Discord bot for a streamer's community. One command (`/setup`) builds the whole server, and then the bot:
 
-- **Announces when she goes live on Twitch** in `#going-live`, pinging everyone who opted in. When the stream ends, it updates the post to say so.
-- **Posts Overwatch news** in `#overwatch-news` automatically.
-- Lets members turn go-live pings on or off with **`/notify`**.
+- **Announces when she goes live on Twitch** in the-summoning channel, pinging everyone who is 🕯️ Summoned. When the stream ends, it updates the post to say so.
+- **Posts Overwatch news** in the overwatch-oracle channel automatically.
+- Lets members turn go-live pings on or off with **`/notify`**, and ranks people up as they chat.
 
 ## What `/setup` creates (mythical theme)
 
